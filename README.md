@@ -77,6 +77,7 @@ with `/letaicode-relay status`.
 | `LETAICODE_RELAY_PORT`   | `18081`                        | Local port for the bundled relay                  |
 | `LETAICODE_OFFLINE`      | unset                          | `1` = never fetch the live catalog                |
 | `LETAICODE_UPSTREAM`     | `https://callyouai.com/codex`  | Gateway base URL (e.g. `https://letaicode.cn/codex`) |
+| `LETAICODE_KEEP_THINKING_TAGS` | unset | `1` = do not strip leading `<thinking>…</thinking>` blocks from replies (forensics / upstream reports) |
 
 ## Commands
 
@@ -97,3 +98,8 @@ registrations, and the extension replaces them entirely.
   format and included; treat them as experimental in Pi.
 - The relay only forwards requests to the LetAiCode gateway; your API key is
   sent by Pi with every request and never stored by the extension.
+- Some models occasionally emit a literal `<thinking>…</thinking>` progress
+  summary at the start of a reply. The extension strips such a leading block
+  from the first text block so it never reaches your screen, the session
+  file, or the next turn's context. Structured thinking blocks are untouched.
+  Set `LETAICODE_KEEP_THINKING_TAGS=1` to keep the raw text.
