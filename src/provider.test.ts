@@ -95,6 +95,12 @@ const toolcall: Step = (s, msg) => {
   });
 };
 
+/** Pushes only `toolcall_start` (no delta/end), for the swallowed-delta fix test. */
+const toolcallStart: Step = (s, msg) => {
+  msg.content.push({ type: "toolCall", id: "c1", name: "bash", arguments: {} });
+  s.push({ type: "toolcall_start", contentIndex: msg.content.length - 1, partial: msg });
+};
+
 const done: Step = (s, msg) => {
   s.push({ type: "done", reason: "stop", message: msg });
   s.end(msg);
@@ -133,6 +139,42 @@ test("A7-① normal leak: tag removed everywhere, sequence legal", async () => {
   const d = events.find((e) => e.type === "done") as Extract<AssistantMessageEvent, { type: "done" }>;
   assert.equal(textBlock(d.message).text, "hello");
   assert.equal(textBlock(msg).text, "hello", "partial mutated in place");
+  // Non-text payload must pass through untouched on a normal leak stream.
+  assert.deepEqual(d.message.usage, msg.usage);
+  assert.equal(d.reason, "stop");
+});
+
+test("P0: partial is clean on the event right after a swallowed delta", async () => {
+  // thinking tag and tool call can arrive in the same chunk; the forwarded
+  // toolcall_start must not expose the raw tag through the shared partial.
+  // `partial` is the same live message for every event, so we must observe it
+  // right after toolcall_start is forwarded — before done/text_end clean it.
+  const inner = createAssistantMessageEventStream();
+  const msg = makeMessage();
+  const wrapped = wrapStreamSimple(() => inner);
+  const outer = wrapped({} as never, { messages: [] } as never);
+  const events: AssistantMessageEvent[] = [];
+  void (async () => {
+    for await (const ev of outer) events.push(ev);
+  })();
+
+  inner.push({ type: "start", partial: msg });
+  const b = textBlock(msg);
+  inner.push({ type: "text_start", contentIndex: msg.content.indexOf(b), partial: msg });
+  b.text = "<thinking>**Plan**</thinking>";
+  inner.push({ type: "text_delta", contentIndex: msg.content.indexOf(b), delta: "<thinking>**Plan**</thinking>", partial: msg });
+  toolcallStart(inner, msg); // forwarded; partial must be clean at this point
+
+  // Drain the wrapper through toolcall_start, then inspect the live partial.
+  await new Promise((r) => setTimeout(r, 0));
+  const textBlocks = msg.content.filter((c) => c.type === "text");
+  assert.equal(textBlocks.length, 1);
+  assert.equal((textBlocks[0] as TextContent).text, "", "partial text must be '' right after a fully swallowed delta");
+
+  // Close the stream so the wrapper's async consumer doesn't hang.
+  inner.push({ type: "done", reason: "stop", message: msg });
+  inner.end(msg);
+  await new Promise((r) => setTimeout(r, 0));
 });
 
 test("A7-② whole block is just a tag", async () => {
@@ -304,4 +346,9 @@ test("A7 thinking events are forwarded byte-for-byte", async () => {
     .filter((e) => e.type === "thinking_delta")
     .map((e) => (e as Extract<AssistantMessageEvent, { type: "thinking_delta" }>).delta);
   assert.deepEqual(fwd, ["xyz"]);
+  assert.equal(events.filter((e) => e.type === "thinking_start").length, 1);
+  assert.equal(
+    (events.find((e) => e.type === "thinking_end") as Extract<AssistantMessageEvent, { type: "thinking_end" }>).content,
+    "xyz",
+  );
 });

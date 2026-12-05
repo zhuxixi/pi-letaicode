@@ -66,13 +66,13 @@ export function wrapStreamSimple(inner: StreamSimple): StreamSimple {
             }
             sawFirstDelta = true;
             const r = filter.feed(e.delta);
-            if (r.text.length > 0) {
-              // The inner stream already appended the RAW delta to the block.
-              // Overwrite it with exactly what we have emitted so far.
-              emittedText += r.text;
-              setText(e.partial, emittedText);
-              out.push({ ...e, delta: r.text });
-            }
+            emittedText += r.text;
+            // The inner stream already appended the RAW delta to the block.
+            // Always overwrite it with what we have emitted so far, so a fully
+            // swallowed delta can't leak through the shared partial on the very
+            // next forwarded event (e.g. toolcall_start).
+            setText(e.partial, emittedText);
+            if (r.text.length > 0) out.push({ ...e, delta: r.text });
             continue;
           }
           if (e.type === "text_end") {
