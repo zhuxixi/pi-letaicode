@@ -86,10 +86,11 @@ export async function ensureRelay(port: number, script: string): Promise<void> {
 
   owned = false;
   child = null;
+  const spawnErrorForMessage = spawnError as Error | null;
   throw new Error(
     `LetAiCode relay failed to start on port ${port}. ` +
-      (spawnError
-        ? `Could not launch python3: ${spawnError.message}. `
+      (spawnErrorForMessage
+        ? `Could not launch python3: ${spawnErrorForMessage.message}. `
         : "Relay exited before becoming healthy. ") +
       "Install python3 and curl, or run /letaicode-relay status for details.",
   );

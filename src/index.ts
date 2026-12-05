@@ -25,7 +25,9 @@
  *
  * Keys: store them per provider via `pi login` or the /login command.
  */
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+import { openAICompletionsApi } from "@earendil-works/pi-ai/compat";
+import { wrapStreamSimple } from "./provider.ts";
 import {
   buildModels,
   fetchCatalog,
@@ -63,10 +65,11 @@ export default async function (pi: ExtensionAPI) {
       baseUrl,
       api: "openai-completions",
       ...(DIRECT ? { headers: { "User-Agent": BROWSER_UA } } : {}),
-      models: buildModels(catalog, provider.keyType),
+      models: buildModels(catalog, provider.keyType) as unknown as ProviderModelConfig[],
+      streamSimple: wrapStreamSimple(openAICompletionsApi().streamSimple),
       async refreshModels({ signal }: { signal: AbortSignal }) {
         const fresh = OFFLINE ? null : await fetchCatalog(signal);
-        return buildModels(fresh ?? STATIC_CATALOG, provider.keyType);
+        return buildModels(fresh ?? STATIC_CATALOG, provider.keyType) as unknown as ProviderModelConfig[];
       },
     });
   }
@@ -91,27 +94,30 @@ export default async function (pi: ExtensionAPI) {
 
     pi.registerCommand("letaicode-relay", {
       description: "Manage the LetAiCode local relay (status | start | stop)",
-      handler: async (args) => {
+      handler: async (args, ctx) => {
         const action = String(args ?? "").trim().split(/\s+/)[0] || "status";
         switch (action) {
           case "status": {
             const healthy = await isRelayHealthy(PORT);
-            return [
+            ctx.ui.notify([
               `Mode: relay (set LETAICODE_DIRECT=1 for direct mode)`,
               `URL: ${RELAY_URL}`,
               `Status: ${healthy ? "healthy" : "not running"}`,
-            ].join("\n");
+            ].join("\n"));
+            return;
           }
           case "start": {
             await ensureRelay(PORT, relayScript);
-            return `Relay started on ${RELAY_URL}`;
+            ctx.ui.notify(`Relay started on ${RELAY_URL}`);
+            return;
           }
           case "stop": {
             stopRelay();
-            return "Relay stopped.";
+            ctx.ui.notify("Relay stopped.");
+            return;
           }
           default:
-            return "Usage: /letaicode-relay [status|start|stop]";
+            ctx.ui.notify("Usage: /letaicode-relay [status|start|stop]");
         }
       },
     });
