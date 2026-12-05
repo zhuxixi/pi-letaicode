@@ -3,6 +3,16 @@
   "version": "0.2.0",
   "description": "Pi extension for LetAiCode (letaicode.cn) - all Claude / Codex / Gemini / 国产 models with automatic catalog updates",
   "license": "MIT",
+  "scripts": {
+    "test": "node --experimental-strip-types --test src/normalize.test.ts src/provider.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
   "pi": {
     "extensions": ["./src/index.ts"]
   }
