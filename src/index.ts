@@ -26,6 +26,8 @@
  * Keys: store them per provider via `pi login` or the /login command.
  */
 import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+import { openAICompletionsApi } from "@earendil-works/pi-ai/compat";
+import { wrapStreamSimple } from "./provider.ts";
 import {
   buildModels,
   fetchCatalog,
@@ -64,6 +66,7 @@ export default async function (pi: ExtensionAPI) {
       api: "openai-completions",
       ...(DIRECT ? { headers: { "User-Agent": BROWSER_UA } } : {}),
       models: buildModels(catalog, provider.keyType) as unknown as ProviderModelConfig[],
+      streamSimple: wrapStreamSimple(openAICompletionsApi().streamSimple),
       async refreshModels({ signal }: { signal: AbortSignal }) {
         const fresh = OFFLINE ? null : await fetchCatalog(signal);
         return buildModels(fresh ?? STATIC_CATALOG, provider.keyType) as unknown as ProviderModelConfig[];

@@ -1,0 +1,13 @@
+data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"gpt-6.2-sol","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}
+
+data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"gpt-6.2-sol","choices":[{"index":0,"delta":{"content":"<thinking>"},"finish_reason":null}]}
+
+data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"gpt-6.2-sol","choices":[{"index":0,"delta":{"content":"**Probe**"},"finish_reason":null}]}
+
+data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"gpt-6.2-sol","choices":[{"index":0,"delta":{"content":"</thinking>"},"finish_reason":null}]}
+
+data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"gpt-6.2-sol","choices":[{"index":0,"delta":{"content":" done"},"finish_reason":null}]}
+
+data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"gpt-6.2-sol","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}
+
+data: [DONE]
