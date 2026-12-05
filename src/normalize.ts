@@ -71,7 +71,9 @@ export class ThinkingTagFilter {
       }
 
       // this.state === "inside"
-      const idx = this.buffer.toLowerCase().indexOf(CLOSE);
+      // Search the ORIGINAL buffer so the match index stays aligned with the
+      // original string even when Unicode lowercasing changes code-unit length.
+      const idx = this.buffer.search(/<\/thinking>/i);
       if (idx !== -1) {
         // Drop everything up to and including the closing tag.
         this.buffer = this.buffer.slice(idx + CLOSE.length);

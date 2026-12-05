@@ -93,3 +93,13 @@ test("Review Focus 5 is a property of the caller; filter itself is index-agnosti
   f.feed(s);
   assert.equal(s, "<thinking>");
 });
+
+test("R1 Important: Unicode case-folding does not shift the close-tag index", () => {
+  assert.equal(run(["<thinking>İ</thinking>", "ok"]).out, "ok");
+  assert.equal(run(["<thinking>ß</thinking>ok"]).out, "ok");
+});
+
+test("stray leading </thinking> is passed through (no-loss)", () => {
+  assert.equal(run(["</thinking>", "ok"]).out, "</thinking>ok");
+  assert.equal(run(["<thinking>x</thinking></thinking>ok"]).out, "</thinking>ok");
+});
