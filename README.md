@@ -37,10 +37,12 @@ embedding support yet, so they are excluded.
   `18081`) and starts it automatically on the first request of a session. It
   needs `python3` and `curl` on PATH. If your network is not affected by the
   WAF, set `LETAICODE_DIRECT=1` to talk to the gateway directly.
-- **Reachable upstream.** Requests go to `https://callyouai.com/codex` by
-  default. `letaicode.cn` serves the same gateway but is DNS-poisoned and
-  connection-blocked on many mainland-China networks — even through VPNs
-  that route `.cn` domains direct. Override with `LETAICODE_UPSTREAM`.
+- **Reachable upstream.** Requests for Codex, Gemini and 国产 models go to
+  `https://callyouai.com/codex` by default (Claude models use the `/claude`
+  base — see `LETAICODE_CLAUDE_UPSTREAM`). `letaicode.cn` serves the same
+  gateway but is DNS-poisoned and connection-blocked on many mainland-China
+  networks — even through VPNs that route `.cn` domains direct. Override with
+  `LETAICODE_UPSTREAM`.
 
 ## Setup
 
