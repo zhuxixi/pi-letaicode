@@ -12,7 +12,8 @@ and connection-blocked on many mainland-China networks (even through some
 VPNs that route .cn domains direct), while callyouai.com serves the same
 gateway and stays reachable. Override with LETAICODE_UPSTREAM / LETAICODE_CLAUDE_UPSTREAM.
 
-GET /healthz answers {"ok": true} so the extension can check liveness.
+GET /healthz answers {"ok": true, "claude": true} so the extension can
+check liveness and refuse to adopt a pre-change relay (Finding 2).
 Streams the response body (incl. SSE) back to the client in real time.
 
 Usage: relay.py [port]   (default 18081)
@@ -53,12 +54,17 @@ SKIP_HEADERS = {"host", "content-length", "connection", "accept-encoding", "user
 FORWARD_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
 
+def health_body() -> bytes:
+    """Liveness + capability: `claude` advertises that this relay routes /claude/*."""
+    return json.dumps({"ok": True, "claude": True}).encode()
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
         if self.path.split("?", 1)[0] == "/healthz":
-            body = json.dumps({"ok": True}).encode()
+            body = health_body()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

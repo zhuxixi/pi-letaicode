@@ -54,5 +54,11 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(relay.route("/chat/completions"), "https://callyouai.com/codex/chat/completions")
 
 
+class HealthTests(unittest.TestCase):
+    def test_healthz_advertises_the_claude_route(self):
+        import json
+        self.assertEqual(json.loads(relay.health_body()), {"ok": True, "claude": True})
+
+
 if __name__ == "__main__":
     unittest.main()

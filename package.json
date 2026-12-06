@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types --test src/normalize.test.ts src/provider.test.ts src/provider.integration.test.ts src/catalog.test.ts src/provider-specs.test.ts",
+    "test": "node --experimental-strip-types --test src/normalize.test.ts src/provider.test.ts src/provider.integration.test.ts src/catalog.test.ts src/provider-specs.test.ts src/index.test.ts src/relay.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {

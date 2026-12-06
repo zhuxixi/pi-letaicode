@@ -36,7 +36,7 @@ import {
   STATIC_CATALOG,
   type CatalogModel,
 } from "./catalog.ts";
-import { ensureRelay, findRelayScript, isRelayHealthy, setRelayEnv, stopRelay } from "./relay.ts";
+import { ensureRelay, findRelayScript, probeRelay, setRelayEnv, stopRelay } from "./relay.ts";
 
 const DIRECT = process.env.LETAICODE_DIRECT === "1";
 const OFFLINE = process.env.LETAICODE_OFFLINE === "1";
@@ -54,7 +54,7 @@ export default async function (pi: ExtensionAPI) {
       name: spec.name,
       baseUrl: DIRECT ? spec.directBaseUrl : spec.relayBaseUrl,
       api: spec.api,
-      ...(spec.headers ?? {}),
+      ...(spec.headers ? { headers: spec.headers } : {}),
       ...(spec.streamSimple ? { streamSimple: spec.streamSimple } : {}),
       models: buildModels(current(), spec.keyType) as unknown as ProviderModelConfig[],
       async refreshModels({ signal }: { signal: AbortSignal }) {
@@ -94,11 +94,11 @@ export default async function (pi: ExtensionAPI) {
         const action = String(args ?? "").trim().split(/\s+/)[0] || "status";
         switch (action) {
           case "status": {
-            const healthy = await isRelayHealthy(PORT);
+            const probe = await probeRelay(PORT);
             ctx.ui.notify([
               `Mode: relay (set LETAICODE_DIRECT=1 for direct mode)`,
               `URL: ${RELAY_URL}`,
-              `Status: ${healthy ? "healthy" : "not running"}`,
+              `Status: ${probe === "compatible" ? "healthy" : probe === "stale" ? "stale (older relay without /claude routing)" : "not running"}`,
             ].join("\n"));
             return;
           }

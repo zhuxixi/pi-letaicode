@@ -38,21 +38,33 @@ export function findRelayScript(): string {
   return candidates.find((p) => existsSync(p)) ?? candidates[0]!;
 }
 
-export function isRelayHealthy(port: number, timeoutMs = 800): Promise<boolean> {
+export type RelayProbe = "compatible" | "stale" | "none";
+
+/** What is listening on `port`, if anything: our relay, something else, or nothing. */
+export function probeRelay(port: number, timeoutMs = 800): Promise<RelayProbe> {
   return new Promise((resolve) => {
-    const req = get(
-      { host: "127.0.0.1", port, path: "/healthz", timeout: timeoutMs },
-      (res) => {
-        res.resume();
-        resolve(res.statusCode === 200);
-      },
-    );
-    req.on("timeout", () => {
-      req.destroy();
-      resolve(false);
+    const req = get({ host: "127.0.0.1", port, path: "/healthz", timeout: timeoutMs }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk: string) => { body += chunk; });
+      res.on("end", () => {
+        if (res.statusCode !== 200) return resolve("stale");
+        try {
+          const parsed = JSON.parse(body) as { ok?: unknown; claude?: unknown };
+          resolve(parsed.ok === true && parsed.claude === true ? "compatible" : "stale");
+        } catch {
+          resolve("stale");
+        }
+      });
+      res.on("error", () => resolve("stale"));
     });
-    req.on("error", () => resolve(false));
+    req.on("timeout", () => { req.destroy(); resolve("stale"); });
+    req.on("error", () => resolve("none"));
   });
+}
+
+export async function isRelayHealthy(port: number, timeoutMs = 800): Promise<boolean> {
+  return (await probeRelay(port, timeoutMs)) === "compatible";
 }
 
 function sleep(ms: number): Promise<void> {
@@ -66,8 +78,15 @@ function sleep(ms: number): Promise<void> {
 export async function ensureRelay(port: number, script: string): Promise<void> {
   // Fast path: we already own a live relay process.
   if (owned && child && child.exitCode === null) return;
-  // Fast path: something else already serves the port (adopt, don't touch).
-  if (await isRelayHealthy(port)) return;
+  // Something else already serves the port: adopt it only if it speaks our protocol.
+  const probe = await probeRelay(port);
+  if (probe === "compatible") return;
+  if (probe === "stale") {
+    throw new Error(
+      `LetAiCode relay on port ${port} is an older version without /claude routing. ` +
+        "Stop it (in the other Pi session run /letaicode-relay stop, or run: pkill -f relay/relay.py) and retry.",
+    );
+  }
 
   let spawnError: Error | null = null;
   const py = spawn("python3", [script, String(port)], {
