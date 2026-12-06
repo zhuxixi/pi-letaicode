@@ -7,10 +7,10 @@ routes but allows curl's. Two upstream routes:
   /claude/<rest>  -> LETAICODE_CLAUDE_UPSTREAM + <rest>   (Anthropic Messages)
   anything else   -> LETAICODE_UPSTREAM + path            (OpenAI Chat Completions)
 
-Upstream defaults to https://callyouai.com/codex: letaicode.cn is DNS-poisoned
+Upstreams default to https://callyouai.com/codex and https://callyouai.com/claude: letaicode.cn is DNS-poisoned
 and connection-blocked on many mainland-China networks (even through some
 VPNs that route .cn domains direct), while callyouai.com serves the same
-gateway and stays reachable. Override with LETAICODE_UPSTREAM.
+gateway and stays reachable. Override with LETAICODE_UPSTREAM / LETAICODE_CLAUDE_UPSTREAM.
 
 GET /healthz answers {"ok": true} so the extension can check liveness.
 Streams the response body (incl. SSE) back to the client in real time.

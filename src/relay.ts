@@ -16,6 +16,13 @@ import { get } from "node:http";
 let child: ChildProcess | null = null;
 let owned = false;
 
+let relayEnv: Record<string, string | undefined> = {};
+
+/** Extra environment for the relay child (resolved upstream URLs). Call before ensureRelay(). */
+export function setRelayEnv(env: Record<string, string | undefined>): void {
+  relayEnv = { ...env };
+}
+
 export function findRelayScript(): string {
   const candidates: string[] = [];
   try {
@@ -63,7 +70,10 @@ export async function ensureRelay(port: number, script: string): Promise<void> {
   if (await isRelayHealthy(port)) return;
 
   let spawnError: Error | null = null;
-  const py = spawn("python3", [script, String(port)], { stdio: "ignore" });
+  const py = spawn("python3", [script, String(port)], {
+    stdio: "ignore",
+    env: { ...process.env, ...relayEnv },
+  });
   py.once("error", (err) => {
     spawnError = err;
   });

@@ -54,4 +54,5 @@ test("Review-Focus 3: an unknown CLAUDECODE model from the live catalog defaults
   ];
   const m = (buildModels(live, "CLAUDECODE") as unknown as Model[]).find((x) => x.id === "claude-opus-9")!;
   assert.deepEqual(m.compat, { forceAdaptiveThinking: true });
+  assert.deepEqual(m.thinkingLevelMap, { off: "off", minimal: null, low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" });
 });

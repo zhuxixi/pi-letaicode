@@ -257,7 +257,7 @@ export function buildModels(catalog: CatalogModel[], keyType: KeyType) {
     const curated = CURATED[entry.modelId] ?? {
       name: prettify(entry.modelId),
       reasoning: !entry.modelId.startsWith("gpt-image"),
-      thinkingLevelMap: TLM_GUOMO,
+      thinkingLevelMap: keyType === "CLAUDECODE" ? TLM_CLAUDE : TLM_GUOMO,
       input: entry.supportsImages ? CHAT_INPUT : ["text"],
       isImageModel: entry.modelId.startsWith("gpt-image"),
       adaptiveThinking: keyType === "CLAUDECODE" && !entry.modelId.startsWith("gpt-image"),
