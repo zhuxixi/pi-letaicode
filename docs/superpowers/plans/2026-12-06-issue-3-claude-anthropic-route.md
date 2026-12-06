@@ -620,7 +620,7 @@ export default async function (pi: ExtensionAPI) {
       name: spec.name,
       baseUrl: DIRECT ? spec.directBaseUrl : spec.relayBaseUrl,
       api: spec.api,
-      ...(spec.headers ?? {}),
+      ...(spec.headers ? { headers: spec.headers } : {}),
       ...(spec.streamSimple ? { streamSimple: spec.streamSimple } : {}),
       models: buildModels(current(), spec.keyType) as unknown as ProviderModelConfig[],
       async refreshModels({ signal }: { signal: AbortSignal }) {

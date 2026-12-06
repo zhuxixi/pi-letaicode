@@ -207,7 +207,7 @@ Accepted by the gateway for low/medium/high and with tools present (probed).
 | Relay cannot bind / died | `ensureRelay` already throws before the request; unchanged. |
 | `/claude` upstream unreachable | Relay returns 502 with curl's exit text, same as today for `/codex`. |
 | `LETAICODE_CLAUDE_UPSTREAM` set to a URL ending in `/v1` | Not validated; results in a 404 from the gateway (`/claude/v1/v1/messages` probed 404). Documented in the README table. |
-| Stale relay from an older session still bound to the port | `ensureRelay` adopts any healthy listener (`relay.ts:62`), so a pre-change relay without `/claude` routing would forward Claude traffic to the `/codex` base. Manual acceptance (A8–A13) therefore starts from "no relay running", enforced by the shared precondition in §6. |
+| Stale relay from an older session still bound to the port | `/healthz` advertises `claude: true`; `ensureRelay` probes it and **refuses to adopt** a listener without the flag, throwing an actionable error (stop the old relay). Manual acceptance no longer depends on this precondition alone. |
 
 ## 6. Acceptance matrix
 

@@ -37,6 +37,10 @@ embedding support yet, so they are excluded.
   `18081`) and starts it automatically on the first request of a session. It
   needs `python3` and `curl` on PATH. If your network is not affected by the
   WAF, set `LETAICODE_DIRECT=1` to talk to the gateway directly.
+- **Upgrading from 0.2.x.** A relay started by an older Pi session does not
+  route `/claude/*`; the extension now refuses to adopt it and tells you to
+  stop it (`/letaicode-relay stop` in that session, or
+  `pkill -f relay/relay.py`).
 - **Reachable upstream.** Requests for Codex, Gemini and 国产 models go to
   `https://callyouai.com/codex` by default (Claude models use the `/claude`
   base — see `LETAICODE_CLAUDE_UPSTREAM`). `letaicode.cn` serves the same
