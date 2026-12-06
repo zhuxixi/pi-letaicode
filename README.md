@@ -13,14 +13,19 @@ site adds models, they show up automatically, no reconfiguration needed.
 | `letaicode-gemini`  | Gemini    | Gemini 4 Argon, Gemini 3.8 Flash, Gemini 3.1 Pro Preview             |
 | `letaicode-guomo`   | 国产模型   | DeepSeek V4.1 / V4, Kimi K3 / K2.8, GLM 5.3 / 5.2, MiniMax M3.x, Qwen 3.8 Max, Hunyuan Hy4 / Hy3 |
 
+The Claude provider talks to the gateway with the Anthropic Messages format on
+`/claude`; the other three use OpenAI Chat Completions on `/codex`.
+
 Vector models (text-embedding-3-*) are listed on the site but Pi has no
 embedding support yet, so they are excluded.
 
 ## How it works
 
-- **One API format for everything.** All models accept OpenAI Chat
-  Completions on the gateway's `/codex` base, so the extension registers
-  four thin providers, one per key type.
+- **Two routes, one extension.** Codex, Gemini and 国产 models speak OpenAI
+  Chat Completions on `https://callyouai.com/codex`; Claude models speak
+  Anthropic Messages on `https://callyouai.com/claude`, because the gateway
+  requires Anthropic-native adaptive thinking for them. The bundled relay
+  routes `/claude/*` to the second upstream.
 - **Live catalog.** The site serves a public pricing endpoint
   (`/api/promotions/model-pricing`). The extension fetches it at Pi startup
   and on model refresh; new models appear without an extension update. A
@@ -77,6 +82,7 @@ with `/letaicode-relay status`.
 | `LETAICODE_RELAY_PORT`   | `18081`                        | Local port for the bundled relay                  |
 | `LETAICODE_OFFLINE`      | unset                          | `1` = never fetch the live catalog                |
 | `LETAICODE_UPSTREAM`     | `https://callyouai.com/codex`  | Gateway base URL (e.g. `https://letaicode.cn/codex`) |
+| `LETAICODE_CLAUDE_UPSTREAM` | `https://callyouai.com/claude` | Claude (Anthropic Messages) upstream base. Do not end it with `/v1`; Pi appends `/v1/messages`. |
 | `LETAICODE_KEEP_THINKING_TAGS` | unset | `1` = do not strip leading `<thinking>…</thinking>` blocks from replies (forensics / upstream reports) |
 
 ## Commands
@@ -96,6 +102,9 @@ registrations, and the extension replaces them entirely.
   converted from CNY with the site's rate (7) for cost tracking.
 - Image models (`gpt-image-*`) are exposed through the chat-completions
   format and included; treat them as experimental in Pi.
+- `letaicode-claude/gpt-image-2.5-sunburst` is listed by the gateway but is
+  not callable through either chat transport today; proper image-model
+  support is tracked in #6.
 - The relay only forwards requests to the LetAiCode gateway; your API key is
   sent by Pi with every request and never stored by the extension.
 - Some models occasionally emit a literal `<thinking>…</thinking>` progress
