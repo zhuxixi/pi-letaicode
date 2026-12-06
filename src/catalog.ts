@@ -1,3 +1,7 @@
+import type { ProviderStreams } from "@earendil-works/pi-ai/compat";
+import { openAICompletionsApi } from "@earendil-works/pi-ai/compat";
+import { wrapStreamSimple } from "./provider.ts";
+
 /**
  * LetAiCode model catalog.
  *
@@ -283,4 +287,78 @@ export function buildModels(catalog: CatalogModel[], keyType: KeyType) {
 
 function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
+}
+
+// ---------------------------------------------------------------------------
+// Provider specs: per key type, which transport / base URLs / headers / streamSimple
+// ---------------------------------------------------------------------------
+
+export type Transport = "openai-chat" | "anthropic";
+
+export interface ProviderSpec {
+  id: string;
+  name: string;
+  keyType: KeyType;
+  transport: Transport;
+  api: "openai-completions" | "anthropic-messages";
+  /** Relay-mode base URL handed to pi.registerProvider. */
+  relayBaseUrl: string;
+  /** Direct-mode base URL (LETAICODE_DIRECT=1). */
+  directBaseUrl: string;
+  /** Direct mode only: browser-like User-Agent (the gateway's WAF scores the header). */
+  headers?: Record<string, string>;
+  /** Present only when the registration should attach a stream wrapper. */
+  streamSimple?: ProviderStreams["streamSimple"];
+}
+
+const PROVIDER_IDS: Array<{ id: string; name: string; keyType: KeyType; transport: Transport }> = [
+  { id: "letaicode-claude", name: "LetAiCode Claude", keyType: "CLAUDECODE", transport: "anthropic" },
+  { id: "letaicode-codex", name: "LetAiCode Codex", keyType: "CODEX", transport: "openai-chat" },
+  { id: "letaicode-gemini", name: "LetAiCode Gemini", keyType: "GEMINI", transport: "openai-chat" },
+  { id: "letaicode-guomo", name: "LetAiCode 国产", keyType: "GUOMO", transport: "openai-chat" },
+];
+
+const DEFAULT_OPENAI_UPSTREAM = "https://callyouai.com/codex";
+const DEFAULT_CLAUDE_UPSTREAM = "https://callyouai.com/claude";
+
+/** Browser-like User-Agent sent in direct mode (the gateway's WAF scores the UA header). */
+export const BROWSER_UA =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+
+function trimSlashes(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
+/**
+ * Resolve the four provider specs from the environment. Pure: reads only its
+ * argument. `LETAICODE_RELAY_PORT` is coerced with Number() exactly like the
+ * previous `index.ts` constant did; a non-numeric value yields NaN and is
+ * reported by the relay layer, not here.
+ */
+export function buildProviderSpecs(env: Record<string, string | undefined>): ProviderSpec[] {
+  const port = Number(env.LETAICODE_RELAY_PORT ?? "18081");
+  const relayBase = `http://127.0.0.1:${port}`;
+  const openaiUpstream = trimSlashes(env.LETAICODE_UPSTREAM ?? DEFAULT_OPENAI_UPSTREAM);
+  const claudeUpstream = trimSlashes(env.LETAICODE_CLAUDE_UPSTREAM ?? DEFAULT_CLAUDE_UPSTREAM);
+  const headers = env.LETAICODE_DIRECT === "1" ? { "User-Agent": BROWSER_UA } : undefined;
+  const inner = openAICompletionsApi().streamSimple;
+  return PROVIDER_IDS.map((p): ProviderSpec => {
+    if (p.transport === "anthropic") {
+      return {
+        id: p.id, name: p.name, keyType: p.keyType, transport: p.transport,
+        api: "anthropic-messages",
+        relayBaseUrl: `${relayBase}/claude`,
+        directBaseUrl: claudeUpstream,
+        ...(headers ? { headers } : {}),
+      };
+    }
+    return {
+      id: p.id, name: p.name, keyType: p.keyType, transport: p.transport,
+      api: "openai-completions",
+      relayBaseUrl: relayBase,
+      directBaseUrl: openaiUpstream,
+      ...(headers ? { headers } : {}),
+      streamSimple: wrapStreamSimple(inner),
+    };
+  });
 }
