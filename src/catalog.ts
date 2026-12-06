@@ -32,6 +32,8 @@ interface CuratedMeta {
   name: string;
   reasoning: boolean;
   thinkingLevelMap?: Record<string, string | null>;
+  /** anthropic-messages only: send thinking.type=adaptive + output_config.effort. */
+  adaptiveThinking?: boolean;
   contextWindow?: number;
   /** Output cap; null means unlimited (field omitted). */
   maxTokens?: number | null;
@@ -51,7 +53,16 @@ const TLM_GPT: Record<string, string | null> = {
   xhigh: "xhigh",
   max: "max",
 };
-const TLM_CLAUDE: Record<string, string | null> = { xhigh: "xhigh", max: "max" };
+/** Identity map so the wire effort equals the Pi level; minimal is hidden (gateway never accepts it). */
+const TLM_CLAUDE: Record<string, string | null> = {
+  off: "off",
+  minimal: null,
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  max: "max",
+};
 const TLM_GEMINI: Record<string, string | null> = {
   off: "none",
   low: "low",
@@ -78,20 +89,20 @@ const DEFAULT_MAX_TOKENS = 128000;
 /** Curated metadata for known models; unknown models get safe defaults. */
 const CURATED: Record<string, CuratedMeta> = {
   // Claude key (CLAUDECODE)
-  "claude-opus-5": { name: "Claude Opus 5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-fable-5-2": { name: "Claude Fable 5.2", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-fable-5-1": { name: "Claude Fable 5.1", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-opus-5-5": { name: "Claude Opus 5.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-fable-5": { name: "Claude Fable 5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-opus-4-8": { name: "Claude Opus 4.8", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-opus-4-7": { name: "Claude Opus 4.7", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-opus-4-6": { name: "Claude Opus 4.6", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-sonnet-4-6": { name: "Claude Sonnet 4.6", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-opus-4-5": { name: "Claude Opus 4.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-sonnet-4-5": { name: "Claude Sonnet 4.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-haiku-4-5": { name: "Claude Haiku 4.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-sonnet-5-5": { name: "Claude Sonnet 5.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
-  "claude-sonnet-5": { name: "Claude Sonnet 5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, input: CHAT_INPUT },
+  "claude-opus-5": { name: "Claude Opus 5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-fable-5-2": { name: "Claude Fable 5.2", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-fable-5-1": { name: "Claude Fable 5.1", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-opus-5-5": { name: "Claude Opus 5.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-fable-5": { name: "Claude Fable 5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-opus-4-8": { name: "Claude Opus 4.8", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-opus-4-7": { name: "Claude Opus 4.7", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-opus-4-6": { name: "Claude Opus 4.6", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-sonnet-4-6": { name: "Claude Sonnet 4.6", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-opus-4-5": { name: "Claude Opus 4.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: false, maxTokens: 64000, input: CHAT_INPUT },
+  "claude-sonnet-4-5": { name: "Claude Sonnet 4.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-haiku-4-5": { name: "Claude Haiku 4.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: false, maxTokens: 64000, input: CHAT_INPUT },
+  "claude-sonnet-5-5": { name: "Claude Sonnet 5.5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
+  "claude-sonnet-5": { name: "Claude Sonnet 5", reasoning: true, thinkingLevelMap: TLM_CLAUDE, adaptiveThinking: true, input: CHAT_INPUT },
   // Codex key (CODEX)
   "gpt-6.2-astra": { name: "GPT-6.2 Astra", reasoning: true, thinkingLevelMap: TLM_GPT, contextWindow: 1050000, input: CHAT_INPUT },
   "gpt-6.2-sol": { name: "GPT-6.2 Sol", reasoning: true, thinkingLevelMap: TLM_GPT, input: CHAT_INPUT },
@@ -249,6 +260,7 @@ export function buildModels(catalog: CatalogModel[], keyType: KeyType) {
       thinkingLevelMap: TLM_GUOMO,
       input: entry.supportsImages ? CHAT_INPUT : ["text"],
       isImageModel: entry.modelId.startsWith("gpt-image"),
+      adaptiveThinking: keyType === "CLAUDECODE" && !entry.modelId.startsWith("gpt-image"),
     };
     const isImage = curated.isImageModel ?? false;
     const costUsd =
@@ -270,6 +282,9 @@ export function buildModels(catalog: CatalogModel[], keyType: KeyType) {
     // maxTokens: number = explicit cap; null = unlimited (omit the field).
     if (curated.maxTokens !== null) model.maxTokens = curated.maxTokens ?? DEFAULT_MAX_TOKENS;
     if (!isImage && curated.thinkingLevelMap) model.thinkingLevelMap = curated.thinkingLevelMap;
+    if (!isImage && keyType === "CLAUDECODE" && typeof curated.adaptiveThinking === "boolean") {
+      model.compat = { forceAdaptiveThinking: curated.adaptiveThinking };
+    }
     models.push(model);
   }
   // Stable order: curated order first, then new models alphabetically.
