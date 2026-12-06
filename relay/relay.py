@@ -2,10 +2,10 @@
 """LetAiCode local relay (bundled with pi-letaicode).
 
 Forwards requests to the LetAiCode gateway via `curl` subprocess, because
-the site's Cloudflare WAF blocks Node/Python TLS fingerprints on the API
-routes but allows curl's. Every model this extension registers speaks the
-OpenAI Chat Completions format on the /codex base, so this is a single-target
-passthrough.
+the site's Cloudflare WAF blocks Python TLS fingerprints on the API
+routes but allows curl's. Two upstream routes:
+  /claude/<rest>  -> LETAICODE_CLAUDE_UPSTREAM + <rest>   (Anthropic Messages)
+  anything else   -> LETAICODE_UPSTREAM + path            (OpenAI Chat Completions)
 
 Upstream defaults to https://callyouai.com/codex: letaicode.cn is DNS-poisoned
 and connection-blocked on many mainland-China networks (even through some
@@ -26,7 +26,28 @@ import sys
 
 FORWARD_TIMEOUT = 900  # seconds, generous for long thinking ops
 CONNECT_TIMEOUT = 20  # fail fast when the upstream is unreachable
-UPSTREAM = os.environ.get("LETAICODE_UPSTREAM", "https://callyouai.com/codex").rstrip("/")
+DEFAULT_OPENAI_UPSTREAM = "https://callyouai.com/codex"
+DEFAULT_CLAUDE_UPSTREAM = "https://callyouai.com/claude"
+
+
+def _env_url(name: str, default: str) -> str:
+    return os.environ.get(name, default).rstrip("/")
+
+
+def route(path: str) -> str:
+    """Map an incoming request path to its upstream URL. Pure; reads os.environ at call time.
+
+    The ``/claude`` prefix is stripped because the Claude upstream base already
+    carries that segment; forwarding it would yield ``/claude/claude/v1/messages``,
+    which the gateway answers with 404.
+    """
+    if path.startswith("/claude/"):
+        return _env_url("LETAICODE_CLAUDE_UPSTREAM", DEFAULT_CLAUDE_UPSTREAM) + path[len("/claude"):]
+    if path == "/claude":
+        return _env_url("LETAICODE_CLAUDE_UPSTREAM", DEFAULT_CLAUDE_UPSTREAM)
+    return _env_url("LETAICODE_UPSTREAM", DEFAULT_OPENAI_UPSTREAM) + path
+
+
 SKIP_HEADERS = {"host", "content-length", "connection", "accept-encoding", "user-agent"}
 # The site's WAF blocks non-browser TLS fingerprints; send a browser-like UA.
 FORWARD_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
@@ -69,7 +90,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             FORWARD_UA,
             "-X",
             self.command,
-            UPSTREAM + self.path,
+            route(self.path),
             "--data-binary",
             "@-",
         ]
