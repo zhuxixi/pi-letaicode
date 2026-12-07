@@ -2,17 +2,18 @@
 """LetAiCode local relay (bundled with pi-letaicode).
 
 Forwards requests to the LetAiCode gateway via `curl` subprocess, because
-the site's Cloudflare WAF blocks Node/Python TLS fingerprints on the API
-routes but allows curl's. Every model this extension registers speaks the
-OpenAI Chat Completions format on the /codex base, so this is a single-target
-passthrough.
+the site's Cloudflare WAF blocks Python TLS fingerprints on the API
+routes but allows curl's. Two upstream routes:
+  /claude/<rest>  -> LETAICODE_CLAUDE_UPSTREAM + <rest>   (Anthropic Messages)
+  anything else   -> LETAICODE_UPSTREAM + path            (OpenAI Chat Completions)
 
-Upstream defaults to https://callyouai.com/codex: letaicode.cn is DNS-poisoned
+Upstreams default to https://callyouai.com/codex and https://callyouai.com/claude: letaicode.cn is DNS-poisoned
 and connection-blocked on many mainland-China networks (even through some
 VPNs that route .cn domains direct), while callyouai.com serves the same
-gateway and stays reachable. Override with LETAICODE_UPSTREAM.
+gateway and stays reachable. Override with LETAICODE_UPSTREAM / LETAICODE_CLAUDE_UPSTREAM.
 
-GET /healthz answers {"ok": true} so the extension can check liveness.
+GET /healthz answers {"ok": true, "claude": true} so the extension can
+check liveness and refuse to adopt a pre-change relay (Finding 2).
 Streams the response body (incl. SSE) back to the client in real time.
 
 Usage: relay.py [port]   (default 18081)
@@ -26,10 +27,36 @@ import sys
 
 FORWARD_TIMEOUT = 900  # seconds, generous for long thinking ops
 CONNECT_TIMEOUT = 20  # fail fast when the upstream is unreachable
-UPSTREAM = os.environ.get("LETAICODE_UPSTREAM", "https://callyouai.com/codex").rstrip("/")
+DEFAULT_OPENAI_UPSTREAM = "https://callyouai.com/codex"
+DEFAULT_CLAUDE_UPSTREAM = "https://callyouai.com/claude"
+
+
+def _env_url(name: str, default: str) -> str:
+    return os.environ.get(name, default).rstrip("/")
+
+
+def route(path: str) -> str:
+    """Map an incoming request path to its upstream URL. Pure; reads os.environ at call time.
+
+    The ``/claude`` prefix is stripped because the Claude upstream base already
+    carries that segment; forwarding it would yield ``/claude/claude/v1/messages``,
+    which the gateway answers with 404.
+    """
+    if path.startswith("/claude/"):
+        return _env_url("LETAICODE_CLAUDE_UPSTREAM", DEFAULT_CLAUDE_UPSTREAM) + path[len("/claude"):]
+    if path == "/claude":
+        return _env_url("LETAICODE_CLAUDE_UPSTREAM", DEFAULT_CLAUDE_UPSTREAM)
+    return _env_url("LETAICODE_UPSTREAM", DEFAULT_OPENAI_UPSTREAM) + path
+
+
 SKIP_HEADERS = {"host", "content-length", "connection", "accept-encoding", "user-agent"}
 # The site's WAF blocks non-browser TLS fingerprints; send a browser-like UA.
 FORWARD_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+
+
+def health_body() -> bytes:
+    """Liveness + capability: `claude` advertises that this relay routes /claude/*."""
+    return json.dumps({"ok": True, "claude": True}).encode()
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -37,7 +64,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.split("?", 1)[0] == "/healthz":
-            body = json.dumps({"ok": True}).encode()
+            body = health_body()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -69,7 +96,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             FORWARD_UA,
             "-X",
             self.command,
-            UPSTREAM + self.path,
+            route(self.path),
             "--data-binary",
             "@-",
         ]
