@@ -3,8 +3,8 @@
 Drafted: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-07T22:58:00+08:00
 Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-07T23:20:00+08:00（round 1：R1-G1/G2/G3、R1-D1–D4，全部接受并改）
 Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-07T23:30:00+08:00（round 2：R2-G1、R2-D1–D4，全部接受并改）
-Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-09T00:05:00+08:00（A9 的 rg 命令把表格转义 `\|` 带进了命令本身，拆成两条不含管道的命令；修复波次 1 的唯一 concerns）
 Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-08T23:40:00+08:00（final whole-branch review：3 Important——`/model` 是带 `[provider]` 徽标的平铺列表而非按显示名分组；"Keys work" 把"已存 key"说成了"key 有效"；direct 模式下没有 `/letaicode-relay`；1 Minor——`auth.json` 是默认路径）
+Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-09T00:05:00+08:00（A9 的 rg 命令把表格转义 `\|` 带进了命令本身，拆成两条不含管道的命令；修复波次 1 的唯一 concerns）
 
 ## 1. Problem
 
@@ -133,7 +133,7 @@ so a reader who reaches step 4 and sees no models finds the explanation without 
 | Describe `pi login <provider>` as "sends them to your current model", not "prints help" | That is the real failure mode (`args.js:298-299`, no `login` branch in `main.js`); "prints help" is only true for `pi login --help`, which is what the issue author observed. A reader who already ran `pi login …` must recognise what happened to their words. |
 | Code fence has no `bash` language tag | The four lines are TUI input, not shell; a `bash` tag would reintroduce the "paste into a terminal" reading. |
 | Mention `pi auth login` / `pi auth check` by name | Both are the first thing a reader tries after `pi login` fails; naming them with their exact error strings makes the dead end recognisable in one glance. Each name is kept on a single line so A8's line-based `rg` can see it. |
-| "`~/.pi/agent/auth.json` by default" | `getAuthPath()` returns `<agent-dir>/auth.json` and the agent dir can be moved by `--agent-dir` / `PI_CODING_AGENT_DIR` (`dist/config.js:517-522`, `docs/configuration.md:9,17`); Stated in `docs/providers.md:14`, `docs/models.md:19`, `docs/configuration.md:17` and in the `pi auth --help` output ("Credentials are stored in ~/.pi/agent/auth.json"); `getAuthPath()` in `dist/config.js`. Tells the reader where to look without exposing the key. |
+| "`~/.pi/agent/auth.json` by default" | `getAuthPath()` returns `<agent-dir>/auth.json` and the agent dir can be moved by `--agent-dir` / `PI_CODING_AGENT_DIR` (`dist/config.js:517-522`, `docs/configuration.md:9,17`); also stated in `docs/providers.md:14`, `docs/models.md:19`, `docs/configuration.md:17` and in the `pi auth --help` output ("Credentials are stored in ~/.pi/agent/auth.json"); `getAuthPath()` in `dist/config.js`. Tells the reader where to look without exposing the key. |
 | "Pi asks for the key (input is hidden)" | Matches `composeApiKeyAuth`'s default login (`interaction.prompt({ type: "secret", message: "Enter API key" })`). |
 | Recommend a new session, not `/reload` | New session is guaranteed (extensions load at startup); `/reload` for a *newly installed* extension is unverified. |
 | "Extension loaded" is checked through the `/login` provider list, not `/letaicode-relay` alone | `/letaicode-relay` is registered only when `!DIRECT` (`src/index.ts:67-91`), so in direct mode it does not exist; the `/login` list (`getLoginProviderOptions` → `provider.name`, rendered by `oauth-selector.js:139-143`) shows the four `name` values from `src/catalog.ts` in both modes and before any key is stored. |

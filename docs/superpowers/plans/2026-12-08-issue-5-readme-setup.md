@@ -8,7 +8,7 @@
 
 **Tech Stack:** Markdown; ripgrep (`rg`); `awk`; Pi 1.8.0 CLI (`pi`, `pi auth`); `npm` (only to prove nothing else changed).
 
-**Spec:** `docs/superpowers/specs/2026-12-08-issue-5-readme-setup-design.md` (sha256 `dafd199b0287524c442154347b969b82b2a9ea5ff5b48e4aa2b094338602dfbb`)
+**Spec:** `docs/superpowers/specs/2026-12-08-issue-5-readme-setup-design.md` (sha256 `efbe119bbcb0845b521704adf2bbc9fb212a824eb817e21a01c2a1f7f64204c4`)
 
 ## Global Constraints
 
