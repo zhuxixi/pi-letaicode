@@ -91,6 +91,21 @@ embedding support yet, so they are excluded.
 Prerequisites for relay mode: `python3` and `curl` installed. Check status
 with `/letaicode-relay status`.
 
+### Verifying the install
+
+- **Extension loaded** — a session started *after* the install has the
+  `/letaicode-relay` command: `/letaicode-relay status` prints the relay mode,
+  URL and liveness. A session that was already running when you installed does
+  not see it; start a new one.
+- **No models yet? Expected.** Pi hides models whose credentials cannot be
+  resolved, so until `/login` has stored a key, `/model` shows nothing new. This
+  is not a failed install.
+- **Keys work** — `/model` lists the `LetAiCode Claude` / `LetAiCode Codex` /
+  `LetAiCode Gemini` / `LetAiCode 国产` groups for the providers you logged in to.
+- **Do not use `pi auth check`** to verify the install: it reports
+  `provider_not_found` for extension providers even when everything works (see
+  step 3).
+
 ## Environment variables
 
 | Variable                 | Default                        | Effect                                            |
