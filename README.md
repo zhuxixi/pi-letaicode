@@ -64,16 +64,27 @@ embedding support yet, so they are excluded.
    (充值 → API keys; the site calls the types Claude Code / Codex / Gemini /
    国产模型).
 
-3. Store the keys:
+3. Store the keys — inside Pi, not from the shell. Start a Pi session that was
+   started *after* the install (a session that was already running does not
+   have the `letaicode-*` providers) and run `/login` once per provider you
+   want to use:
 
-   ```bash
-   pi login letaicode-claude
-   pi login letaicode-codex
-   pi login letaicode-gemini
-   pi login letaicode-guomo
+   ```
+   /login letaicode-claude
+   /login letaicode-codex
+   /login letaicode-gemini
+   /login letaicode-guomo
    ```
 
-   (Only the providers you use need a key; /login in the TUI works too.)
+   Pi asks for the key (input is hidden) and saves it to `~/.pi/agent/auth.json`.
+   Only the providers you use need a key.
+
+   There is no `pi login` command: `pi login letaicode-codex` treats those words
+   as a prompt and sends them to your current model, and `pi login --help` just
+   prints Pi's general help. The CLI auth commands (`pi auth login` and
+   `pi auth check`) do not load extensions either, so they answer
+   `Unknown provider` / `provider_not_found` for the `letaicode-*` providers.
+   `/login` inside a session is the supported way.
 
 4. Pick a model with `/model`.
 
