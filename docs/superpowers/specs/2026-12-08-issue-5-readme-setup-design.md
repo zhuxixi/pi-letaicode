@@ -3,6 +3,7 @@
 Drafted: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-07T22:58:00+08:00
 Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-07T23:20:00+08:00（round 1：R1-G1/G2/G3、R1-D1–D4，全部接受并改）
 Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-07T23:30:00+08:00（round 2：R2-G1、R2-D1–D4，全部接受并改）
+Revised: zai-coding-cn/glm-5.4 (selected) · zai-coding-cn/glm-5.4 (physical) @ 2026-12-08T23:40:00+08:00（final whole-branch review：3 Important——`/model` 是带 `[provider]` 徽标的平铺列表而非按显示名分组；"Keys work" 把"已存 key"说成了"key 有效"；direct 模式下没有 `/letaicode-relay`；1 Minor——`auth.json` 是默认路径）
 
 ## 1. Problem
 
@@ -73,8 +74,9 @@ tell whether each stage (extension loaded → key stored → model selectable) s
    /login letaicode-guomo
    ```
 
-   Pi asks for the key (input is hidden) and saves it to `~/.pi/agent/auth.json`.
-   Only the providers you use need a key.
+   Pi asks for the key (input is hidden) and saves it to Pi's credential
+   store, `~/.pi/agent/auth.json` by default (a custom `--agent-dir` moves
+   it). Only the providers you use need a key.
 
    There is no `pi login` command: `pi login letaicode-codex` treats those words
    as a prompt and sends them to your current model, and `pi login --help` just
@@ -89,15 +91,27 @@ tell whether each stage (extension loaded → key stored → model selectable) s
 ```markdown
 ### Verifying the install
 
-- **Extension loaded** — a session started *after* the install has the
-  `/letaicode-relay` command: `/letaicode-relay status` prints the relay mode,
-  URL and liveness. A session that was already running when you installed does
-  not see it; start a new one.
+- **Extension loaded** — type `/login` and choose *Sign in with an API key*:
+  the provider list contains `LetAiCode Claude`, `LetAiCode Codex`,
+  `LetAiCode Gemini` and `LetAiCode 国产`. In relay mode (the default) the
+  session also has the `/letaicode-relay` command — `/letaicode-relay status`
+  prints the relay mode, URL and liveness. In direct mode (`LETAICODE_DIRECT=1`)
+  that command is intentionally absent. A session that was already running when
+  you installed sees none of this; start a new one.
 - **No models yet? Expected.** Pi hides models whose credentials cannot be
   resolved, so until `/login` has stored a key, `/model` shows nothing new. This
   is not a failed install.
-- **Keys work** — `/model` lists the `LetAiCode Claude` / `LetAiCode Codex` /
-  `LetAiCode Gemini` / `LetAiCode 国产` groups for the providers you logged in to.
+- **Key stored** — after `/login`, `/model` lists the provider's models, each
+  with a `[letaicode-claude]`, `[letaicode-codex]`, `[letaicode-gemini]` or
+  `[letaicode-guomo]` badge (`/model` is one flat list sorted by provider, not
+  grouped by name). This only confirms that Pi resolved a stored key; it does
+  not validate the key against LetAiCode. To check the key itself, send one
+  request from a shell and expect `ok`:
+
+  ```bash
+  pi -p --no-session --model letaicode-codex/gpt-6.2-sol "reply with exactly: ok"
+  ```
+
 - **Do not use `pi auth check`** to verify the install: it reports
   `provider_not_found` for extension providers even when everything works (see
   step 3).
@@ -118,10 +132,12 @@ so a reader who reaches step 4 and sees no models finds the explanation without 
 | Describe `pi login <provider>` as "sends them to your current model", not "prints help" | That is the real failure mode (`args.js:298-299`, no `login` branch in `main.js`); "prints help" is only true for `pi login --help`, which is what the issue author observed. A reader who already ran `pi login …` must recognise what happened to their words. |
 | Code fence has no `bash` language tag | The four lines are TUI input, not shell; a `bash` tag would reintroduce the "paste into a terminal" reading. |
 | Mention `pi auth login` / `pi auth check` by name | Both are the first thing a reader tries after `pi login` fails; naming them with their exact error strings makes the dead end recognisable in one glance. Each name is kept on a single line so A8's line-based `rg` can see it. |
-| "`~/.pi/agent/auth.json`" | Stated in `docs/providers.md:14`, `docs/models.md:19`, `docs/configuration.md:17` and in the `pi auth --help` output ("Credentials are stored in ~/.pi/agent/auth.json"); `getAuthPath()` in `dist/config.js`. Tells the reader where to look without exposing the key. |
+| "`~/.pi/agent/auth.json` by default" | `getAuthPath()` returns `<agent-dir>/auth.json` and the agent dir can be moved by `--agent-dir` / `PI_CODING_AGENT_DIR` (`dist/config.js:517-522`, `docs/configuration.md:9,17`); Stated in `docs/providers.md:14`, `docs/models.md:19`, `docs/configuration.md:17` and in the `pi auth --help` output ("Credentials are stored in ~/.pi/agent/auth.json"); `getAuthPath()` in `dist/config.js`. Tells the reader where to look without exposing the key. |
 | "Pi asks for the key (input is hidden)" | Matches `composeApiKeyAuth`'s default login (`interaction.prompt({ type: "secret", message: "Enter API key" })`). |
 | Recommend a new session, not `/reload` | New session is guaranteed (extensions load at startup); `/reload` for a *newly installed* extension is unverified. |
-| Group names in the verification bullet use the `name` field from `src/catalog.ts` (`LetAiCode Claude`, `LetAiCode Codex`, `LetAiCode Gemini`, `LetAiCode 国产`) | These are the strings `/model` groups by; a reader must be able to match them literally. |
+| "Extension loaded" is checked through the `/login` provider list, not `/letaicode-relay` alone | `/letaicode-relay` is registered only when `!DIRECT` (`src/index.ts:67-91`), so in direct mode it does not exist; the `/login` list (`getLoginProviderOptions` → `provider.name`, rendered by `oauth-selector.js:139-143`) shows the four `name` values from `src/catalog.ts` in both modes and before any key is stored. |
+| "`/model` lists … with a `[letaicode-…]` badge", not "groups" | `/model` renders one flat list sorted by provider with a `[${item.provider}]` badge (`dist/modes/interactive/components/model-selector.js:184-201, 279-283`); there are no display-name group headers, so a reader looking for a `LetAiCode Codex` group would not find one. |
+| "Key stored", not "Keys work", plus an explicit request command | A stored non-empty key is "configured" without any network call (`dist/core/provider-composer.js:261-266`), so appearing in `/model` does not validate the key; the only true check is a real request, hence the `pi -p …` line (form used in PR #9's acceptance and the JFox note). |
 
 ## 5. Fact traceability (every README assertion ↔ where it comes from)
 
@@ -130,12 +146,15 @@ so a reader who reaches step 4 and sees no models finds the explanation without 
 | `pi login <provider>` sends the words as a prompt; `pi login --help` prints general help, exit 0 | `dist/cli/args.js:298-299` (non-flag positionals → `messages`); `dist/main.js:135` (only `auth login` is a subcommand); `dist/main.js:802-808` (`parsed.help` → `printHelp`); empirical `pi login --help` → top-level help, exit 0 |
 | `pi auth login` → `Unknown provider`, `pi auth check` → `provider_not_found` for `letaicode-*` | `runAuthLoginCommand` builds the runtime without extensions; empirical |
 | `/login <provider>` works for extension providers | `handleLoginCommand` / `getLoginProviderOptions` / `composeApiKeyAuth`; `docs/extensions.md` §registerProvider |
-| Key stored in `~/.pi/agent/auth.json` | `docs/providers.md:14`, `docs/models.md:19`, `docs/configuration.md:17`; `pi auth --help` ("Credentials are stored in ~/.pi/agent/auth.json"); `getAuthPath()` (`dist/config.js`) |
+| Key stored in `~/.pi/agent/auth.json` by default | `docs/providers.md:14`, `docs/models.md:19`, `docs/configuration.md:17`; `pi auth --help` ("Credentials are stored in ~/.pi/agent/auth.json"); `getAuthPath()` → `<agent-dir>/auth.json` (`dist/config.js:517-522,540`), agent dir movable via `--agent-dir` / `PI_CODING_AGENT_DIR` (`docs/configuration.md:9`) |
 | Input hidden | `prompt({ type: "secret" })` |
 | Extension commands only in sessions started after the install | Extensions load at startup: `docs/extensions.md:9` (auto-discovery from `~/.pi/agent/extensions/`), `## Extension Locations` (`:123`), `### Startup Events` (`:427`); JFox note 「安装方式与加载验证」 |
 | Models hidden until a key is stored | `snapshot.available = all.filter(m => configuredProviders.has(m.provider))`; selector hint text |
-| `/letaicode-relay status` prints mode, URL, liveness | README `## Commands` (already documented); RPC probe returns `handled` |
-| Group names `LetAiCode Claude` … | `PROVIDER_IDS[].name` in `src/catalog.ts` |
+| `/letaicode-relay status` prints mode, URL, liveness — relay mode only | README `## Commands` (already documented); RPC probe returns `handled` in relay mode and `started` (command absent) with `LETAICODE_DIRECT=1`; `src/index.ts:67-91` registers the command inside `if (!DIRECT)` |
+| `/login` → *Sign in with an API key* lists `LetAiCode Claude` / `Codex` / `Gemini` / `国产` | `interactive-mode.js` `showLoginAuthTypeSelector` (label "Sign in with an API key") → `getLoginProviderOptions("api_key")` pushes `{ id, name: provider.name }` for every provider with `auth.apiKey`, configured or not; `oauth-selector.js:139-143` renders `provider.name`; names are `PROVIDER_IDS[].name` in `src/catalog.ts:330-333` |
+| `/model` shows the models with a `[letaicode-<type>]` badge, flat list sorted by provider | `dist/modes/interactive/components/model-selector.js:184-201` (sort by `provider`), `:279-283` (`[${item.provider}]` badge, no group headers) |
+| Appearing in `/model` means "key stored", not "key valid" | `dist/core/provider-composer.js:261-266`: a stored credential with a non-empty key is reported configured with no network call; availability follows configuration (`dist/core/model-runtime.js:191-208`) |
+| `pi -p --no-session --model letaicode-codex/gpt-6.2-sol "reply with exactly: ok"` as the real key check | Same form as PR #9's acceptance commands and the JFox note 「pi 1.8 的 auth login 用法与 auth check 的盲区」; model id exists in the catalog (`pi --list-models letaicode` lists `letaicode-codex` models) |
 
 ## 6. Acceptance matrix
 
@@ -147,11 +166,12 @@ so a reader who reaches step 4 and sees no models finds the explanation without 
 | A4 | README 中的 provider id 与扩展一致 | 自动化验证（static） | `diff <(rg -o 'letaicode-(claude\|codex\|gemini\|guomo)' README.md \| sort -u) <(rg -o '"letaicode-(claude\|codex\|gemini\|guomo)"' src/catalog.ts \| tr -d '"' \| sort -u)`；并打印两侧确认各含 4 个 id | 无差异输出，且两侧各 4 行 |
 | A5 | 改动仅限 README | 自动化验证（static） | `git diff --name-only main...HEAD` | 恰好一行 `README.md` |
 | A6 | Markdown 结构完好 | 自动化验证（static） | `rg -c '^\s*```' README.md`（偶数）；`npm test` 与 `npm run typecheck` | 围栏数为偶数；两条命令仍为绿（证明未误触代码） |
-| A7 | README 断言的环境事实在本机 Pi 1.8.0 上成立 | 自动化验证（integration） | 依次执行（全部无副作用：不发 prompt、不启 relay、不写 auth.json）：`pi login --help; echo $?`；`pi auth login letaicode-codex --api-key </dev/null`；`pi auth check --provider letaicode-codex --json`。**禁止**把 `pi login letaicode-codex`（无 `--help`）当检查命令跑——它会把这两个词当 prompt 发出去 | 依次为：exit 0 且输出首行为 `pi - AI coding assistant with read, bash, edit, write tools`（顶层帮助；真实子命令如 `pi auth --help` 首行是 `Usage:`）；stderr 含 `Unknown provider`；JSON 含 `provider_not_found`。任一不符 → 记为失败并在 PR 写明（意味着 README 说明需随 Pi 版本更新），不得忽略。「两个词被当作 prompt」本身不可无副作用地观测，以 §5 的代码出处为准 |
+| A7 | README 断言的环境事实在本机 Pi 1.8.0 上成立 | 自动化验证（integration） | 依次执行（全部无副作用：不发 prompt、不启 relay、不写 auth.json）：`pi login --help; echo $?`；`pi auth login letaicode-codex --api-key </dev/null`；`pi auth check --provider letaicode-codex --json`；`rg -c '\[\$\{item\.provider\}\]' /home/elling/.pi/agent/install/releases/1.8.0/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/model-selector.js`（只读 grep，证明 `/model` 用 `[provider]` 徽标而非分组）。**禁止**把 `pi login letaicode-codex`（无 `--help`）当检查命令跑——它会把这两个词当 prompt 发出去 | 依次为：exit 0 且输出首行为 `pi - AI coding assistant with read, bash, edit, write tools`（顶层帮助；真实子命令如 `pi auth --help` 首行是 `Usage:`）；stderr 含 `Unknown provider`；JSON 含 `provider_not_found`；grep 计数 ≥ 1。任一不符 → 记为失败并在 PR 写明（意味着 README 说明需随 Pi 版本更新），不得忽略。**不要**用 RPC 探针在 `LETAICODE_DIRECT=1` 下发 `/letaicode-relay status` 来验证「命令不存在」——命令未注册时该串会作为 prompt 发给模型（真实请求）；direct 模式的缺席由 A9 在源码上证明。「两个词被当作 prompt」本身不可无副作用地观测，以 §5 的代码出处为准 |
 | A8 | 步骤 3 的警告句与无语言标签围栏（§4.4 两条 wording 决策） | 自动化验证（static） | `awk '/^3\. Store the keys/,/^4\. Pick a model/' README.md \| rg -o 'pi auth login\|pi auth check' \| sort -u \| wc -l`；同 awk 区间 `rg -c '^\s*```bash'`；同 awk 区间 `rg -c '^\s*```$'` | 依次为：`2`（两个命令名都被点名）；无匹配（rg exit 1、无输出，即无 bash 标签）；`≥ 2`（开、闭两个无标签围栏） |
-| U1 | 扩展加载信号可用 | 用户实测 | 安装后**新开**会话，输入 `/letaicode-relay status` | 命令被扩展接住（未作为提问发给模型），输出含 relay 模式与 URL |
-| U2 | 未登录时模型被隐藏 | 用户实测 | 在该会话里输入 `/logout`（**不带参数**——1.8.0 的 `/logout` 只匹配整串，`/logout letaicode-codex` 会被当成 prompt 发给模型），在弹出的选择器里选 `LetAiCode Codex` 确认登出，再打开 `/model` | 列表中不再有 `LetAiCode Codex` 分组（其余已登录分组仍在） |
-| U3 | `/login <provider>` 路径可用 | 用户实测 | 同一会话 `/login letaicode-codex` → 粘贴真实 key（输入不回显）→ 确认 → `/model` | 出现已保存提示；`/model` 重新列出 `LetAiCode Codex` 分组（≥ 1 个模型）；`~/.pi/agent/auth.json` 重新含 `letaicode-codex` 条目（`jq 'keys'` 查看，不打印 key 值） |
+| A9 | `/letaicode-relay` 只在 relay 模式注册（direct 模式缺席是设计而非故障） | 自动化验证（static） | `rg -n 'if \(!DIRECT\)\|registerCommand\("letaicode-relay"' src/index.ts` | 恰好两行，且 `if (!DIRECT)` 的行号小于 `registerCommand("letaicode-relay"` 的行号（注册在条件块内） |
+| U1 | 扩展加载信号可用（两种模式） | 用户实测 | 安装后**新开**会话，输入 `/login`，选 *Sign in with an API key*；relay 模式下再输入 `/letaicode-relay status` | provider 列表含 `LetAiCode Claude` / `LetAiCode Codex` / `LetAiCode Gemini` / `LetAiCode 国产` 四项；`/letaicode-relay status` 被扩展接住（未作为提问发给模型），输出含 relay 模式与 URL（direct 模式下该命令不存在，属预期） |
+| U2 | 未登录时模型被隐藏 | 用户实测 | 在该会话里输入 `/logout`（**不带参数**——1.8.0 的 `/logout` 只匹配整串，`/logout letaicode-codex` 会被当成 prompt 发给模型），在弹出的选择器里选 `LetAiCode Codex` 确认登出，再打开 `/model` | 列表中不再有带 `[letaicode-codex]` 徽标的条目（其余已登录 provider 的条目仍在） |
+| U3 | `/login <provider>` 路径可用 | 用户实测 | 同一会话 `/login letaicode-codex` → 粘贴真实 key（输入不回显）→ 确认 → `/model` | 出现已保存提示；`/model` 重新列出带 `[letaicode-codex]` 徽标的模型（≥ 1 个）；`~/.pi/agent/auth.json` 重新含 `letaicode-codex` 条目（`jq 'keys'` 查看，不打印 key 值）；可选：在 shell 里跑 README「Key stored」一条中的 `pi -p …` 命令，回复为 `ok` |
 
 **U1–U3 共享前置与说明：**
 1. 本 issue 不改代码，被加载的扩展行为与 `main` 完全相同，所以 U1–U3 验证的是「README 的说法是否属实」，可在
@@ -191,5 +211,6 @@ Docs-only: there are no code units to split. The split is **per README claim**:
 | A future Pi release makes `pi auth …` extension-aware, so the "dead end" note goes stale | Low | A7 fails on such a version and forces a README update; the `/login` instruction stays correct regardless |
 | A reader already ran `pi login letaicode-<type>` in a terminal → the words went to their model as a prompt (possibly a billed request, possibly a relay start) | Medium (it is the README's own history) | The step-3 note names this failure mode explicitly so the reader recognises what happened; nothing to undo — no credential was written |
 | `/reload` would have been a shorter instruction than "start a new session" | — | Deliberately omitted (unverified for newly installed extensions); can be added later with evidence |
-| Reader logs in to a provider whose key type they do not own → `/model` shows no group for it | — | Covered by "Only the providers you use need a key" + the "Keys work" bullet naming the groups per provider |
+| Reader logs in to a provider whose key type they do not own → `/model` shows no `[letaicode-…]` entries for it | — | Covered by "Only the providers you use need a key" + the "Key stored" bullet naming the badge per provider |
+| Reader concludes from `/model` that the key is valid, then hits 401/403 on the first request | Medium | The "Key stored" bullet says explicitly that listing ≠ validation and gives the one-request check |
 | U2/U3 cannot be run before the PR (no key at hand) | Medium | Marked `pending` honestly; they verify documentation claims, not new code, so merge is not blocked by them |

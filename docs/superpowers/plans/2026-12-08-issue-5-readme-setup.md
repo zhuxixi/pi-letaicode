@@ -8,13 +8,13 @@
 
 **Tech Stack:** Markdown; ripgrep (`rg`); `awk`; Pi 1.8.0 CLI (`pi`, `pi auth`); `npm` (only to prove nothing else changed).
 
-**Spec:** `docs/superpowers/specs/2026-12-08-issue-5-readme-setup-design.md` (sha256 `293eae0beedf92bff0aca2a7644841de75c1145516f3d08d5a2ce9b1f9c5b79e`)
+**Spec:** `docs/superpowers/specs/2026-12-08-issue-5-readme-setup-design.md` (sha256 `9c73d8b3957ef41550aeff2cd9f53bd58a6b4e7a77f7342c6f92779bb0076e9c`)
 
 ## Global Constraints
 
 - **Work from:** `/home/elling/work/git-repo/pi-letaicode/.pi/worktrees/issue-5-readme-setup` (the worktree, `WT` below). Run every command from `WT`; never edit the main checkout at `/home/elling/work/git-repo/pi-letaicode`.
 - **Only `README.md` may change.** No edits to `src/`, `relay/`, `test/`, `package.json`, `package-lock.json`, `tsconfig.json`. (`docs/superpowers/` already holds the spec and this plan, committed by the workflow; do not touch them.)
-- **README text is copied character-for-character from spec §4.1 / §4.2** — including the three-space indentation of the nested code block, the untagged ```` ``` ```` fence (no `bash` tag), and the line breaks inside the warning paragraph (`pi auth login` and `pi auth check` each on one line; the line-based check A8 depends on it).
+- **README text is copied character-for-character from spec §4.1 / §4.2** — including the three-space indentation of the nested code block, the untagged ```` ``` ```` fence (no `bash` tag), the two-space-indented ```` ```bash ```` block inside the "Key stored" bullet, and the line breaks inside the warning paragraph (`pi auth login` and `pi auth check` each on one line; the line-based check A8 depends on it).
 - **Never run `pi login <provider>` without `--help`** — Pi treats the words as a prompt and sends them to the current model (may start the relay). Never run `/login` or `/logout`, and never write `~/.pi/agent/auth.json`. The only `pi` commands allowed are the read-only ones listed in Task 3 (A7, U1-RPC).
 - Conventional commit messages (`docs: …`); stage by file (`git add README.md`), never `git add -A`.
 - `~/.pi/agent/extensions/pi-letaicode` is a symlink to the **main** checkout. That is fine: this change is docs-only, so the loaded extension is identical to the branch's.
@@ -31,6 +31,7 @@
 
 1. **A5 adapted.** The spec's literal A5 ("`git diff --name-only main...HEAD` prints exactly `README.md`") cannot hold: the github-issue-driven workflow commits the spec and this plan under `docs/superpowers/` on the same branch (PR #9 did the same). A5 is therefore executed as `git diff --name-only main...HEAD | rg -v '^(README\.md|docs/superpowers/)'` → no output, which preserves the spec's intent (no code/test/config change). Recorded in the PR body.
 2. **U1 executed twice.** The implementer runs the RPC-mode equivalent of U1 (`/letaicode-relay status` → `disposition: handled`) as supporting evidence; the TUI-literal U1 remains a user step. **U2/U3 modify the user's real credentials and are user-only** — they stay `pending` in the PR until the user runs them.
+3. **Spec revised after the final whole-branch review (v4).** `/model` shows `[letaicode-<type>]` badges (no groups); 'Key stored' replaces 'Keys work' and says listing ≠ validation; 'Extension loaded' goes through the `/login` provider list because `/letaicode-relay` is absent in direct mode; auth.json marked as the default path. Acceptance gains A7's read-only grep of model-selector.js and A9 (static, `src/index.ts`).
 
 ---
 
@@ -72,8 +73,9 @@ Delete the current block (the `3. Store the keys:` heading line, the ```bash fen
    /login letaicode-guomo
    ```
 
-   Pi asks for the key (input is hidden) and saves it to `~/.pi/agent/auth.json`.
-   Only the providers you use need a key.
+   Pi asks for the key (input is hidden) and saves it to Pi's credential
+   store, `~/.pi/agent/auth.json` by default (a custom `--agent-dir` moves
+   it). Only the providers you use need a key.
 
    There is no `pi login` command: `pi login letaicode-codex` treats those words
    as a prompt and sends them to your current model, and `pi login --help` just
@@ -137,15 +139,27 @@ Insert the following block followed by one blank line, so that the file reads: p
 ```markdown
 ### Verifying the install
 
-- **Extension loaded** — a session started *after* the install has the
-  `/letaicode-relay` command: `/letaicode-relay status` prints the relay mode,
-  URL and liveness. A session that was already running when you installed does
-  not see it; start a new one.
+- **Extension loaded** — type `/login` and choose *Sign in with an API key*:
+  the provider list contains `LetAiCode Claude`, `LetAiCode Codex`,
+  `LetAiCode Gemini` and `LetAiCode 国产`. In relay mode (the default) the
+  session also has the `/letaicode-relay` command — `/letaicode-relay status`
+  prints the relay mode, URL and liveness. In direct mode (`LETAICODE_DIRECT=1`)
+  that command is intentionally absent. A session that was already running when
+  you installed sees none of this; start a new one.
 - **No models yet? Expected.** Pi hides models whose credentials cannot be
   resolved, so until `/login` has stored a key, `/model` shows nothing new. This
   is not a failed install.
-- **Keys work** — `/model` lists the `LetAiCode Claude` / `LetAiCode Codex` /
-  `LetAiCode Gemini` / `LetAiCode 国产` groups for the providers you logged in to.
+- **Key stored** — after `/login`, `/model` lists the provider's models, each
+  with a `[letaicode-claude]`, `[letaicode-codex]`, `[letaicode-gemini]` or
+  `[letaicode-guomo]` badge (`/model` is one flat list sorted by provider, not
+  grouped by name). This only confirms that Pi resolved a stored key; it does
+  not validate the key against LetAiCode. To check the key itself, send one
+  request from a shell and expect `ok`:
+
+  ```bash
+  pi -p --no-session --model letaicode-codex/gpt-6.2-sol "reply with exactly: ok"
+  ```
+
 - **Do not use `pi auth check`** to verify the install: it reports
   `provider_not_found` for extension providers even when everything works (see
   step 3).
@@ -161,9 +175,10 @@ awk '/^### Verifying the install/,/^## Environment variables/' README.md | rg -c
 awk '/^### Verifying the install/,/^## Environment variables/' README.md | rg -c 'step 3'                        # 1
 diff <(rg -o 'letaicode-(claude|codex|gemini|guomo)' README.md | sort -u) <(rg -o '"letaicode-(claude|codex|gemini|guomo)"' src/catalog.ts | tr -d '"' | sort -u) && echo SAME   # SAME
 echo "$(rg -o 'letaicode-(claude|codex|gemini|guomo)' README.md | sort -u | wc -l),$(rg -o '"letaicode-(claude|codex|gemini|guomo)"' src/catalog.ts | tr -d '"' | sort -u | wc -l)"   # 4,4
+rg -c '^\s*```' README.md      # 6 (even — A6 fence parity; the nested ```bash block inside "Key stored" is the only ```bash fence allowed in the subsection)
 ```
 
-Expected: 3 ordered lines / `>=1` / `>=1` / `>=1` / `1` / `SAME` / `4,4`.
+Expected: 3 ordered lines / `>=1` / `>=1` / `>=1` / `1` / `SAME` / `4,4` / `6`.
 
 - [ ] **Step 4: Commit**
 
@@ -182,12 +197,13 @@ git commit -m "docs: add Verifying the install subsection to README setup"
 - Consumes: Tasks 1–2.
 - Produces: evidence for the PR body's acceptance table.
 
-- [ ] **Step 1: Static checks A1–A4, A6 (fence parity), A8**
+- [ ] **Step 1: Static checks A1–A4, A6 (fence parity), A8, A9**
 
-Run every command from Task 1 Step 3 and Task 2 Step 3 once more and paste the outputs. Expected: identical to those steps.
+Run every command from Task 1 Step 3 and Task 2 Step 3 once more and paste the outputs. Expected: identical to those steps. Then A9 (added by spec v4).
 
 ```bash
-rg -c '^\s*```' README.md      # even number (A6, fence parity)
+rg -c '^\s*```' README.md      # even number (A6, fence parity) — 6
+rg -n 'if \(!DIRECT\)\|registerCommand\("letaicode-relay"' src/index.ts   # A9 — exactly two lines, the `if (!DIRECT)` line number smaller (registration sits inside the conditional block)
 ```
 
 - [ ] **Step 2: A5 (adapted) + hunk-range check**
@@ -214,11 +230,12 @@ jq -r 'keys | join(",")' ~/.pi/agent/auth.json > /tmp/issue5-authkeys-before.txt
 pi login --help; echo "exit=$?"                                                    # first line: "pi - AI coding assistant with read, bash, edit, write tools", exit 0
 pi auth login letaicode-codex --api-key </dev/null; echo "exit=$?"                  # stderr: Unknown provider "letaicode-codex"., exit 1
 pi auth check --provider letaicode-codex --json; echo "exit=$?"                     # JSON contains "provider_not_found", exit 1
+rg -c '\[\$\{item\.provider\}\]' /home/elling/.pi/agent/install/releases/1.8.0/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/model-selector.js   # >= 1 (the `[${item.provider}]` badge — /model is one flat list sorted by provider, not display-name groups)
 jq -r 'keys | join(",")' ~/.pi/agent/auth.json > /tmp/issue5-authkeys-after.txt
 diff /tmp/issue5-authkeys-before.txt /tmp/issue5-authkeys-after.txt && echo AUTHJSON-UNCHANGED
 ```
 
-Expected: as annotated; `AUTHJSON-UNCHANGED`. Do **not** run `pi login letaicode-codex` (no `--help`).
+Expected: as annotated (badge grep ≥ 1); `AUTHJSON-UNCHANGED`. Do **not** run `pi login letaicode-codex` (no `--help`). The direct-mode RPC probe must **not** be run either — never send `/letaicode-relay status` with `LETAICODE_DIRECT=1`: an unregistered command is passed to the model as a prompt, i.e. a real request; direct-mode absence is proven statically by A9.
 
 - [ ] **Step 5: U1 (RPC variant) — the extension command is recognised in a fresh session**
 
@@ -238,8 +255,8 @@ Return: every command's verbatim output, the two commit SHAs (`git log --oneline
 
 **Files:** none (TUI session against the installed extension; the symlink points at the main checkout, which is identical to this branch for code).
 
-- [ ] **Step 1 (U1):** Start a **new** Pi session (after the branch is checked out or merged). Type `/letaicode-relay status`. Pass: the command is handled by the extension (not sent to the model) and prints the relay mode and URL.
-- [ ] **Step 2 (U2):** In that session type `/logout` (**no argument** — 1.8.0 matches the exact string; `/logout letaicode-codex` would be sent to the model as a prompt), pick `LetAiCode Codex`, confirm, then open `/model`. Pass: no `LetAiCode Codex` group any more; other logged-in groups still listed.
-- [ ] **Step 3 (U3):** Type `/login letaicode-codex`, paste the real key (input hidden), confirm, open `/model`. Pass: the `LetAiCode Codex` group is back (≥ 1 model) and `jq -r 'keys | join(",")' ~/.pi/agent/auth.json` lists `letaicode-codex` again. Record only "entry present" — never the key.
+- [ ] **Step 1 (U1):** Start a **new** Pi session (after the branch is checked out or merged). Type `/login` and choose *Sign in with an API key*: pass when the provider list contains `LetAiCode Claude`, `LetAiCode Codex`, `LetAiCode Gemini` and `LetAiCode 国产` (in both relay and direct mode, before any key is stored). In relay mode, also type `/letaicode-relay status`: pass when the command is handled by the extension (not sent to the model) and prints the relay mode and URL. In direct mode (`LETAICODE_DIRECT=1`) that command does not exist — expected.
+- [ ] **Step 2 (U2):** In that session type `/logout` (**no argument** — 1.8.0 matches the exact string; `/logout letaicode-codex` would be sent to the model as a prompt), pick `LetAiCode Codex`, confirm, then open `/model`. Pass: no `[letaicode-codex]`-badged entries any more; entries of other logged-in providers still listed.
+- [ ] **Step 3 (U3):** Type `/login letaicode-codex`, paste the real key (input hidden), confirm, open `/model`. Pass: `[letaicode-codex]`-badged models are back (≥ 1) and `jq -r 'keys | join(",")' ~/.pi/agent/auth.json` lists `letaicode-codex` again. Optional: run the `pi -p …` command from the README's "Key stored" bullet in a shell — it should reply `ok`. Record only "entry present" — never the key.
 
 Status until the user runs these: **pending** (not implied passing).
