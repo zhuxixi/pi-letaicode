@@ -37,7 +37,7 @@
 ### Task 1: Rewrite Setup step 3
 
 **Files:**
-- Modify: `README.md:67-77` (from the line `3. Store the keys:` through the parenthesised `(Only the providers you use need a key; …)` line; stop before `4. Pick a model with \`/model\`.`)
+- Modify: `README.md:67-77` (from the line `3. Store the keys:` through the parenthesised `(Only the providers you use need a key; …)` line; stop before the line `4. Pick a model with` `/model` `.`)
 - Test: the `rg`/`awk` checks below (static; no test file)
 
 **Interfaces:**
@@ -115,7 +115,7 @@ git commit -m "docs: replace pi login with in-session /login in README setup"
 ### Task 2: Add the "Verifying the install" subsection
 
 **Files:**
-- Modify: `README.md` — insert right after the two lines `Prerequisites for relay mode: \`python3\` and \`curl\` installed. Check status` / `with \`/letaicode-relay status\`.`, before the blank line that precedes `## Environment variables`
+- Modify: `README.md` — insert right after the two lines that start with `Prerequisites for relay mode:` and `with` (they end with `/letaicode-relay status` `.`), before the blank line that precedes `## Environment variables`
 - Test: the `rg`/`awk` checks below (static; no test file)
 
 **Interfaces:**
@@ -132,7 +132,7 @@ Expected: two lines only (`## Setup`, `## Environment variables`).
 
 - [ ] **Step 2: Insert the exact spec §4.2 text**
 
-Insert the following block followed by one blank line, so that the file reads `…with \`/letaicode-relay status\`.` → blank line → `### Verifying the install` → bullets → blank line → `## Environment variables`:
+Insert the following block followed by one blank line, so that the file reads: prerequisites lines → blank line → `### Verifying the install` → bullets → blank line → `## Environment variables`:
 
 ```markdown
 ### Verifying the install
