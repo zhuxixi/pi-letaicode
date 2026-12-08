@@ -8,7 +8,7 @@
 
 **Tech Stack:** Markdown; ripgrep (`rg`); `awk`; Pi 1.8.0 CLI (`pi`, `pi auth`); `npm` (only to prove nothing else changed).
 
-**Spec:** `docs/superpowers/specs/2026-12-08-issue-5-readme-setup-design.md` (sha256 `9c73d8b3957ef41550aeff2cd9f53bd58a6b4e7a77f7342c6f92779bb0076e9c`)
+**Spec:** `docs/superpowers/specs/2026-12-08-issue-5-readme-setup-design.md` (sha256 `dafd199b0287524c442154347b969b82b2a9ea5ff5b48e4aa2b094338602dfbb`)
 
 ## Global Constraints
 
@@ -203,7 +203,8 @@ Run every command from Task 1 Step 3 and Task 2 Step 3 once more and paste the o
 
 ```bash
 rg -c '^\s*```' README.md      # even number (A6, fence parity) — 6
-rg -n 'if \(!DIRECT\)\|registerCommand\("letaicode-relay"' src/index.ts   # A9 — exactly two lines, the `if (!DIRECT)` line number smaller (registration sits inside the conditional block)
+rg -n 'if \(!DIRECT\) \{' src/index.ts                        # A9 — one line, its number is the smaller one
+rg -n 'registerCommand\("letaicode-relay"' src/index.ts       # A9 — one line, numbered after the `if (!DIRECT)` line (registration sits inside the conditional block)
 ```
 
 - [ ] **Step 2: A5 (adapted) + hunk-range check**
