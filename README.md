@@ -64,21 +64,60 @@ embedding support yet, so they are excluded.
    (充值 → API keys; the site calls the types Claude Code / Codex / Gemini /
    国产模型).
 
-3. Store the keys:
+3. Store the keys — inside Pi, not from the shell. Start a Pi session that was
+   started *after* the install (a session that was already running does not
+   have the `letaicode-*` providers) and run `/login` once per provider you
+   want to use:
 
-   ```bash
-   pi login letaicode-claude
-   pi login letaicode-codex
-   pi login letaicode-gemini
-   pi login letaicode-guomo
+   ```
+   /login letaicode-claude
+   /login letaicode-codex
+   /login letaicode-gemini
+   /login letaicode-guomo
    ```
 
-   (Only the providers you use need a key; /login in the TUI works too.)
+   Pi asks for the key (input is hidden) and saves it to Pi's credential
+   store, `~/.pi/agent/auth.json` by default (a custom `--agent-dir` moves
+   it). Only the providers you use need a key.
+
+   There is no `pi login` command: `pi login letaicode-codex` treats those words
+   as a prompt and sends them to your current model, and `pi login --help` just
+   prints Pi's general help. The CLI auth commands (`pi auth login` and
+   `pi auth check`) do not load extensions either, so they answer
+   `Unknown provider` / `provider_not_found` for the `letaicode-*` providers.
+   `/login` inside a session is the supported way.
 
 4. Pick a model with `/model`.
 
 Prerequisites for relay mode: `python3` and `curl` installed. Check status
 with `/letaicode-relay status`.
+
+### Verifying the install
+
+- **Extension loaded** — type `/login` and choose *Sign in with an API key*:
+  the provider list contains `LetAiCode Claude`, `LetAiCode Codex`,
+  `LetAiCode Gemini` and `LetAiCode 国产`. In relay mode (the default) the
+  session also has the `/letaicode-relay` command — `/letaicode-relay status`
+  prints the relay mode, URL and liveness. In direct mode (`LETAICODE_DIRECT=1`)
+  that command is intentionally absent. A session that was already running when
+  you installed sees none of this; start a new one.
+- **No models yet? Expected.** Pi hides models whose credentials cannot be
+  resolved, so until `/login` has stored a key, `/model` shows nothing new. This
+  is not a failed install.
+- **Key stored** — after `/login`, `/model` lists the provider's models, each
+  with a `[letaicode-claude]`, `[letaicode-codex]`, `[letaicode-gemini]` or
+  `[letaicode-guomo]` badge (`/model` is one flat list sorted by provider, not
+  grouped by name). This only confirms that Pi resolved a stored key; it does
+  not validate the key against LetAiCode. To check the key itself, send one
+  request from a shell and expect `ok`:
+
+  ```bash
+  pi -p --no-session --model letaicode-codex/gpt-6.2-sol "reply with exactly: ok"
+  ```
+
+- **Do not use `pi auth check`** to verify the install: it reports
+  `provider_not_found` for extension providers even when everything works (see
+  step 3).
 
 ## Environment variables
 
