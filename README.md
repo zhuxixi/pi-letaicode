@@ -26,11 +26,14 @@ embedding support yet, so they are excluded.
   Anthropic Messages on `https://callyouai.com/claude`, because the gateway
   requires Anthropic-native adaptive thinking for them. The bundled relay
   routes `/claude/*` to the second upstream.
-- **Live catalog.** The site serves a public pricing endpoint
-  (`/api/promotions/model-pricing`). The extension fetches it at Pi startup
-  and on model refresh; new models appear without an extension update. A
-  curated snapshot is bundled as the offline fallback
-  (`LETAICODE_OFFLINE=1` skips the fetch entirely).
+- **Cached live catalog.** The site serves a public pricing endpoint
+  (`/api/promotions/model-pricing`). At Pi startup the extension registers
+  synchronously from the on-disk cache (`~/.pi/agent/cache/pi-letaicode-catalog.json`,
+  6 h TTL via `LETAICODE_CATALOG_TTL_MS`) or the bundled static snapshot so
+  startup never blocks on the network. When the cache is missing or stale, a
+  background refresh updates the cache after session start, and `/model`
+  refresh fetches on demand (`LETAICODE_OFFLINE=1` skips network fetches
+  entirely).
 - **Bundled relay.** The gateway's Cloudflare WAF blocks the TLS
   fingerprints of Node/Python HTTP clients; `curl` passes. The extension
   therefore ships a small curl-based relay (`relay/relay.py`, default port
@@ -126,6 +129,7 @@ with `/letaicode-relay status`.
 | `LETAICODE_DIRECT`       | unset                          | `1` = connect to the gateway directly, no relay   |
 | `LETAICODE_RELAY_PORT`   | `18081`                        | Local port for the bundled relay                  |
 | `LETAICODE_OFFLINE`      | unset                          | `1` = never fetch the live catalog                |
+| `LETAICODE_CATALOG_TTL_MS` | `21600000` (6h)              | Disk cache TTL for `$PI_CODING_AGENT_DIR/cache/pi-letaicode-catalog.json` (`0` = always stale) |
 | `LETAICODE_UPSTREAM`     | `https://callyouai.com/codex`  | Gateway base URL (e.g. `https://letaicode.cn/codex`) |
 | `LETAICODE_CLAUDE_UPSTREAM` | `https://callyouai.com/claude` | Claude (Anthropic Messages) upstream base. Do not end it with `/v1`; Pi appends `/v1/messages`. |
 | `LETAICODE_KEEP_THINKING_TAGS` | unset | `1` = do not strip leading `<thinking>…</thinking>` blocks from replies (forensics / upstream reports) |
